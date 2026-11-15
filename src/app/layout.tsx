@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { JsonLd } from "@/components/seo/JsonLd";
 import {
   SITE_DESCRIPTION,
@@ -72,6 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </RecitationContextProvider>
         </RecitationProvider>
         <Toaster />
+        <Analytics />
         {isProd ? <ServiceWorkerRegistration /> : <ServiceWorkerDevCleanup />}
       </body>
     </html>
