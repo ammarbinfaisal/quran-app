@@ -42,6 +42,66 @@ const surahStart = parseInt(
   args.find((a) => a.startsWith("--surah="))?.split("=")[1] ?? "1",
   10,
 );
+const surahEnd = parseInt(
+  args.find((a) => a.startsWith("--surah-end="))?.split("=")[1] ?? "114",
+  10,
+);
+// --no-coverage: probe every ayah instead of using tafsir.app's coverage index.
+const useCoverage = !args.includes("--no-coverage");
+
+// ---------------------------------------------------------------------------
+// Coverage index
+//
+// tafsir.app publishes /sources/sources.json with, per source, `keys` (absolute
+// ayah ids 1..6236) and `keys_flag`:
+//    1 → keys are the ayahs that HAVE an entry (sparse sources, e.g. Adwaa al-Bayan)
+//   -1 → keys are the ayahs that have NO entry (near-complete sources)
+// Using it lets us fetch only ayahs with content and record the rest as null
+// without a request (Adwaa al-Bayan: 2,320 fetches instead of 6,236).
+// ---------------------------------------------------------------------------
+
+const SOURCES_INDEX_URL = "https://tafsir.app/sources/sources.json";
+const SURAH_OFFSETS = SURAH_AYAH_COUNTS.reduce<number[]>(
+  (acc, count, i) => (acc.push(acc[i] + count), acc),
+  [0],
+);
+
+function absoluteAyahId(surah: number, ayah: number): number {
+  return SURAH_OFFSETS[surah - 1] + ayah;
+}
+
+type CoverageCheck = (surah: number, ayah: number) => boolean;
+
+let sourcesIndexPromise: Promise<Record<string, { keys?: number[]; keys_flag?: number }>> | null =
+  null;
+
+async function loadCoverage(sourceId: string): Promise<CoverageCheck | null> {
+  if (!useCoverage) return null;
+  sourcesIndexPromise ??= fetch(SOURCES_INDEX_URL, {
+    headers: { "User-Agent": USER_AGENT, Referer: "https://tafsir.app/" },
+  }).then((res) => {
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${SOURCES_INDEX_URL}`);
+    return res.json();
+  });
+
+  let index: Awaited<typeof sourcesIndexPromise>;
+  try {
+    index = await sourcesIndexPromise;
+  } catch (err) {
+    console.warn(`  coverage index unavailable, probing every ayah: ${err}`);
+    return null;
+  }
+
+  const entry = index[sourceId];
+  if (!entry?.keys || (entry.keys_flag !== 1 && entry.keys_flag !== -1)) return null;
+
+  const keys = new Set(entry.keys);
+  const listedMeansPresent = entry.keys_flag === 1;
+  console.log(
+    `  coverage: ${listedMeansPresent ? keys.size : 6236 - keys.size} ayah entries listed by tafsir.app`,
+  );
+  return (surah, ayah) => keys.has(absoluteAyahId(surah, ayah)) === listedMeansPresent;
+}
 
 async function fetchTafsir(
   sourceId: string,
@@ -140,7 +200,10 @@ async function scrapeSource(sourceId: string) {
     iraabAvailability = loadIraabAvailability();
   }
 
-  for (let s = surahStart; s <= 114; s++) {
+  const hasEntry = isIraab ? null : await loadCoverage(sourceId);
+  let fetched = 0;
+
+  for (let s = surahStart; s <= Math.min(114, surahEnd); s++) {
     const ayahCount = SURAH_AYAH_COUNTS[s - 1];
 
     // Non-iraab path keeps the original per-surah JSON output shape.
@@ -184,6 +247,12 @@ async function scrapeSource(sourceId: string) {
           modified = true;
           continue;
         }
+        // Known to have no entry per tafsir.app's index — no request needed.
+        if (hasEntry && !hasEntry(s, a)) {
+          existing[key] = null;
+          modified = true;
+          continue;
+        }
       }
 
       try {
@@ -223,7 +292,8 @@ async function scrapeSource(sourceId: string) {
         }
 
         modified = true;
-        console.log(`  ${sourceId} ${s}:${a} ✓`);
+        fetched++;
+        console.log(`  ${sourceId} ${s}:${a} ✓ (${fetched} fetched)`);
       } catch (err) {
         console.error(
           `  ${sourceId} ${s}:${a} ✗ ${err instanceof Error ? err.message : err}`,

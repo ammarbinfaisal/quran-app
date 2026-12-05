@@ -185,8 +185,8 @@ export function ModeToggle() {
       pendingValue={pendingMode}
       ariaLabel="Reading mode"
       onSelect={handleSelect}
+      iconClassName="h-[var(--reader-nav-segment-icon-size)] w-[var(--reader-nav-segment-icon-size)]"
       itemWidth="var(--reader-nav-mode-item-width)"
-      iconClassName="h-3.5 w-3.5"
     />
   );
 }

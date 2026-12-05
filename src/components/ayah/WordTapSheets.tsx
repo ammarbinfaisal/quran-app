@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, Bookmark, BookmarkPlus, BookMarked, BookOpen, Copy, FileText, GitBranch, Play, Search, CornerDownRight } from "lucide-react";
+import { ArrowLeftRight, Bookmark, BookmarkPlus, BookMarked, BookOpen, Copy, FileText, GitBranch, Play, Search, Share2, CornerDownRight } from "lucide-react";
 import { AyahSheet } from "@/components/ayah/AyahSheet";
 import { BookmarkSheet } from "@/components/ayah/BookmarkSheet";
 import { FloatingWordMenu } from "@/components/ayah/FloatingWordMenu";
@@ -31,6 +31,7 @@ import {
   scheduleWordTapTafsirPrefetch,
 } from "@/lib/tafsir/prefetch";
 import { tafsirPath } from "@/lib/url";
+import { shareUrl } from "@/lib/share";
 
 type ActiveSheet = "translation" | "morphology" | "iraab" | "notes" | "mutashabihat" | "bookmarks" | null;
 
@@ -175,6 +176,18 @@ export function WordTapSheets({
         ),
         label: "Manage bookmarks",
         onClick: () => setActiveSheet("bookmarks"),
+      },
+      {
+        id: "share",
+        icon: <Share2 className="h-4 w-4" />,
+        label: "Share this verse",
+        onClick: () => {
+          const verseKey = selectedTap.verseKey;
+          onClose();
+          void shareUrl(`${window.location.pathname}?verse=${verseKey}`, {
+            title: `Ayah ${verseKey}`,
+          });
+        },
       },
     ];
 

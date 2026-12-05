@@ -103,6 +103,7 @@ export function SubmodeToggle({
       pendingValue={pendingSubmode}
       ariaLabel={ariaLabel}
       onSelect={handleSelect}
+      iconClassName="h-[var(--reader-nav-segment-icon-size)] w-[var(--reader-nav-segment-icon-size)]"
       itemWidth="var(--reader-nav-submode-item-width)"
     />
   );

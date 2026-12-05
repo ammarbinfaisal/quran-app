@@ -11,7 +11,6 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { fetchVersePages, type VersePageMap } from "@/lib/navigation/maps";
 import { ReaderBottomNav } from "@/components/navigation/ReaderBottomNav";
 import { SettingsDrawer } from "@/components/settings/SettingsDrawer";
-import { shareUrl } from "@/lib/share";
 import { WordTapSheets } from "@/components/ayah/WordTapSheets";
 import type { WordTapTarget, OnWordTap } from "@/lib/wordTap";
 import { useMountEffect } from "@/hooks/useMountEffect";
@@ -47,9 +46,6 @@ export function SearchViewer() {
     setSelectedTap(target);
   }, []);
 
-  const handleShare = useCallback(() => {
-    void shareUrl(window.location.href);
-  }, []);
 
   return (
     <div className="flex h-full w-full flex-col bg-[var(--color-bg)]">
@@ -133,8 +129,6 @@ export function SearchViewer() {
       <ReaderBottomNav
         showModeToggle={false}
         onSettingsClick={() => setSettingsOpen(true)}
-        showShare
-        onShareClick={handleShare}
       />
 
       <WordTapSheets

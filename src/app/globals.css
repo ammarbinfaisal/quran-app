@@ -479,27 +479,28 @@ main {
 
 .reader-bottom-nav {
   --reader-nav-button-size: clamp(2.75rem, 11vw, 3rem);
-  --reader-nav-back-button-size: clamp(2.5rem, 10vw, 2.75rem);
   --reader-nav-control-height: clamp(2.5rem, 10vw, 2.75rem);
-  --reader-nav-segment-height: clamp(2.25rem, 9vw, 2.5rem);
   --reader-nav-label-max: clamp(4rem, 24vw, 10rem);
   --reader-nav-mode-item-width: clamp(1.5rem, 7.5vw, 1.75rem);
   --reader-nav-submode-item-width: clamp(1.625rem, 8.25vw, 1.75rem);
+  --reader-nav-segment-icon-size: 0.875rem;
+  --reader-nav-pad-bottom: 8px;
 }
 
 @media (max-width: 520px) {
   .reader-bottom-nav {
-    --reader-nav-button-size: clamp(44px, 11vw, 48px);
-    --reader-nav-back-button-size: clamp(44px, 11vw, 48px);
-    --reader-nav-control-height: clamp(44px, 11vw, 48px);
-    --reader-nav-segment-height: clamp(48px, 12vw, 52px);
-    --reader-nav-label-max: clamp(2.75rem, 18vw, 4.5rem);
-    --reader-nav-mode-item-width: clamp(1.375rem, 7vw, 1.625rem);
-    --reader-nav-submode-item-width: clamp(1.5rem, 7.75vw, 1.625rem);
+    --reader-nav-button-size: 44px;
+    --reader-nav-control-height: 44px;
+    --reader-nav-label-max: 45vw;
+    --reader-nav-segment-icon-size: 0.75rem;
+    --reader-nav-pad-bottom: 4px;
   }
+}
 
-  .reader-bottom-nav-center {
-    flex-basis: 100%;
+@media (max-width: 380px) {
+  .reader-bottom-nav {
+    --reader-nav-mode-item-width: 1.375rem;
+    --reader-nav-submode-item-width: 1.375rem;
   }
 }
 

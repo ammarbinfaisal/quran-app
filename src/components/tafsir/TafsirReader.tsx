@@ -33,7 +33,6 @@ import {
 import { formatVerseRangeReference, formatVerseReference } from "@/lib/recitationRange";
 import { sortTafsirIdsByPreference } from "@/lib/tafsir/order";
 import { tafsirPath, vbvPath } from "@/lib/url";
-import { shareUrl } from "@/lib/share";
 import type { WordTapTarget } from "@/lib/wordTap";
 
 export function TafsirReader({
@@ -198,9 +197,6 @@ export function TafsirReader({
     setSelectedTap(target);
   }, []);
 
-  const handleShare = useCallback(() => {
-    void shareUrl(tafsirPath(activeTafsir, surahId, ayahId));
-  }, [activeTafsir, surahId, ayahId]);
 
   return (
     <main className="flex h-full w-full flex-col overflow-hidden">
@@ -288,9 +284,8 @@ export function TafsirReader({
       </div>
 
       <ReaderBottomNav
-        showBack
         visible
-        centerClassName="gap-2"
+        centerClassName="gap-2 max-[520px]:gap-1"
         centerLabel={{
           icon: <BookOpen className="h-4 w-4 text-[var(--color-muted)]" />,
           text: verseRefLabel,
@@ -308,8 +303,6 @@ export function TafsirReader({
         showModeToggle={false}
         showRecitation={false}
         onSettingsClick={() => setSettingsOpen(true)}
-        showShare
-        onShareClick={handleShare}
       />
 
       <WordTapSheets

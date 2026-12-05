@@ -1,8 +1,8 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, FileText, MonitorDown, X } from "lucide-react";
+import { BookMarked, ChevronRight, Database, FileText, Headphones, Languages, MonitorDown, Palette, Share2, X } from "lucide-react";
 import { ThemePicker } from "@/components/settings/ThemePicker";
 import { TranslationPicker } from "@/components/settings/TranslationPicker";
 import { VerseCopySettings } from "@/components/settings/VerseCopySettings";
@@ -15,6 +15,18 @@ import { DataManagerSection } from "@/components/settings/DataManagerSection";
 import { DownloadsSection } from "@/components/settings/DownloadsSection";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import { useMountEffect } from "@/hooks/useMountEffect";
+import { cn } from "@/lib/utils";
+
+type SettingsTab = "theme" | "audio" | "translation" | "share" | "tafsir" | "data";
+
+const TABS: ReadonlyArray<{ id: SettingsTab; label: string; Icon: React.ComponentType<{ className?: string }> }> = [
+  { id: "theme", label: "Theme", Icon: Palette },
+  { id: "audio", label: "Audio", Icon: Headphones },
+  { id: "translation", label: "Translation", Icon: Languages },
+  { id: "share", label: "Share", Icon: Share2 },
+  { id: "tafsir", label: "Tafsir", Icon: BookMarked },
+  { id: "data", label: "Data", Icon: Database },
+];
 
 export function SettingsDrawer({
   open,
@@ -42,8 +54,45 @@ export function SettingsDrawer({
   });
 
   const { canInstall, install } = usePwaInstall();
+  // The drawer stays mounted while closed, so the last tab is remembered.
+  const [tab, setTab] = useState<SettingsTab>("theme");
 
   if (!open) return null;
+
+  const help = (
+    <section>
+      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
+        Help
+      </h3>
+      <Link
+        href="/docs"
+        onClick={onClose}
+        className="flex min-h-12 w-full items-center justify-between rounded-lg border px-3 py-3 text-left transition-colors"
+        style={{
+          borderColor: "rgba(0,0,0,0.08)",
+          backgroundColor: "var(--color-bg)",
+        }}
+      >
+        <span className="flex min-w-0 items-center gap-3">
+          <span
+            className="flex size-9 items-center justify-center rounded-full"
+            style={{ backgroundColor: "var(--color-surface)" }}
+          >
+            <FileText className="h-4 w-4 text-[var(--color-accent)]" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-medium text-[var(--color-text)]">
+              Docs
+            </span>
+            <span className="mt-1 block text-xs leading-5 text-[var(--color-muted)]">
+              Features, icons, data sources, and design decisions.
+            </span>
+          </span>
+        </span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-muted)]" />
+      </Link>
+    </section>
+  );
 
   return (
     <>
@@ -61,50 +110,43 @@ export function SettingsDrawer({
           </button>
         </div>
 
-        <div className="max-h-[75vh] overflow-y-auto overscroll-contain px-4 py-4 space-y-5">
-          <ThemePicker />
-          <TranslationPicker />
-          <AyahReciterPicker />
-          <VerseCopySettings />
-          <InlineVerseNotesToggle />
-          <FontSizeControl />
-          <DataUsageModePicker />
-          <TafsirOrderPicker />
-          <DownloadsSection />
-          <DataManagerSection />
+        <div
+          role="tablist"
+          aria-label="Settings sections"
+          className="flex gap-1 overflow-x-auto border-b border-[var(--color-muted)]/20 px-2 py-1.5 [scrollbar-width:none]"
+        >
+          {TABS.map(({ id, label, Icon }) => {
+            const selected = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`settings-tab-${id}`}
+                aria-selected={selected}
+                aria-controls="settings-tabpanel"
+                onClick={() => setTab(id)}
+                className={cn(
+                  "flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors",
+                  selected
+                    ? "bg-[var(--color-bg)] text-[var(--color-text)] shadow-sm"
+                    : "text-[var(--color-muted)]",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
 
-          <section>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-muted)]">
-              Help
-            </h3>
-            <Link
-              href="/docs"
-              onClick={onClose}
-              className="flex min-h-12 w-full items-center justify-between rounded-lg border px-3 py-3 text-left transition-colors"
-              style={{
-                borderColor: "rgba(0,0,0,0.08)",
-                backgroundColor: "var(--color-bg)",
-              }}
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <span
-                  className="flex size-9 items-center justify-center rounded-full"
-                  style={{ backgroundColor: "var(--color-surface)" }}
-                >
-                  <FileText className="h-4 w-4 text-[var(--color-accent)]" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-[var(--color-text)]">
-                    Docs
-                  </span>
-                  <span className="mt-1 block text-xs leading-5 text-[var(--color-muted)]">
-                    Features, icons, data sources, and design decisions.
-                  </span>
-                </span>
-              </span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-muted)]" />
-            </Link>
-          </section>
+        <div
+          id="settings-tabpanel"
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${tab}`}
+          className="h-[60vh] overflow-y-auto overscroll-contain px-4 py-4 space-y-5"
+        >
+          {renderTab(tab, help)}
         </div>
 
         {canInstall && (
@@ -122,4 +164,38 @@ export function SettingsDrawer({
       </div>
     </>
   );
+}
+
+function renderTab(tab: SettingsTab, help: ReactNode) {
+  switch (tab) {
+    case "theme":
+      return (
+        <>
+          <ThemePicker />
+          <FontSizeControl />
+        </>
+      );
+    case "audio":
+      return <AyahReciterPicker />;
+    case "translation":
+      return (
+        <>
+          <TranslationPicker />
+          <InlineVerseNotesToggle />
+        </>
+      );
+    case "share":
+      return <VerseCopySettings />;
+    case "tafsir":
+      return <TafsirOrderPicker />;
+    case "data":
+      return (
+        <>
+          <DataUsageModePicker />
+          <DownloadsSection />
+          <DataManagerSection />
+          {help}
+        </>
+      );
+  }
 }

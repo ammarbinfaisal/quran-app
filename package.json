@@ -25,7 +25,8 @@
     "fetch:all-fonts": "bun scripts/fetch-all-fonts.ts",
     "split:morphology": "bun scripts/split-morphology.ts",
     "split:iraab": "bun scripts/split-iraab.ts",
-    "precompute:translations": "bun scripts/precompute-translations.ts"
+    "precompute:translations": "bun scripts/precompute-translations.ts",
+    "generate:search-index": "bun scripts/generate-search-index.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

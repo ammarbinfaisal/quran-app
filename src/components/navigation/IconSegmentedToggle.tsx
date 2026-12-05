@@ -36,17 +36,19 @@ export function IconSegmentedToggle<T extends string>({
 }: IconSegmentedToggleProps<T>) {
   const visualActive = pendingValue ?? value;
   const activeIndex = options.findIndex((option) => option.value === visualActive);
+  // Height = one item + padding, so each item (and the active thumb) is a circle.
   const containerWidth = itemWidth
     ? `calc(${itemWidth} * ${options.length} + 4px)`
     : `${itemWidthPx * options.length + 4}px`;
+  const containerHeight = itemWidth ? `calc(${itemWidth} + 4px)` : `${itemWidthPx + 4}px`;
 
   return (
     <div
       className={cn(
-        "relative flex h-[var(--reader-nav-segment-height,2rem)] items-center rounded-full bg-[var(--color-surface)] p-[2px] shadow-inner",
+        "relative flex shrink-0 items-center rounded-full bg-[var(--color-surface)] p-[2px] shadow-inner",
         className,
       )}
-      style={{ width: containerWidth }}
+      style={{ width: containerWidth, height: containerHeight }}
       aria-label={ariaLabel}
     >
       <div

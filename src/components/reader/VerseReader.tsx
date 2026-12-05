@@ -15,7 +15,6 @@ import { VerseByVerseViewer } from "@/components/mushaf/VerseByVerseViewer";
 import { setPreference } from "@/lib/preferences";
 import { devLog } from "@/lib/devLog";
 import { vbvPath } from "@/lib/url";
-import { shareUrl } from "@/lib/share";
 import { ReaderBottomNav } from "@/components/navigation/ReaderBottomNav";
 import type { WordTapTarget } from "@/lib/wordTap";
 import { useDirectionalReaderKeyboardNav } from "@/hooks/useDirectionalReaderKeyboardNav";
@@ -95,9 +94,6 @@ export function VerseReader({
     }
   }, [verseParam]);
 
-  const handleShare = useCallback(() => {
-    void shareUrl(vbvPath(type, id, highlightedVerse ?? undefined));
-  }, [type, id, highlightedVerse]);
 
   return (
     <main className="h-full w-full overflow-hidden flex flex-col">
@@ -136,7 +132,7 @@ export function VerseReader({
       <ReaderBottomNav
         visible={chromeVisible}
         onHomeClick={resetTimer}
-        centerClassName="gap-2"
+        centerClassName="gap-2 max-[520px]:gap-1"
         centerLabel={{
           icon: <BookOpen className="h-4 w-4 text-[var(--color-muted)]" />,
           text: label,
@@ -163,8 +159,6 @@ export function VerseReader({
           setSettingsOpen(true);
           showChrome();
         }}
-        showShare
-        onShareClick={handleShare}
       />
 
       <WordTapSheets

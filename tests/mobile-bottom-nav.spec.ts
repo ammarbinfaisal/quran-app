@@ -1,80 +1,114 @@
 import { expect, test } from "@playwright/test";
 
-test.use({
-  viewport: { width: 360, height: 780 },
-});
+const VIEWPORTS = [
+  { name: "320 (iPhone SE 1st gen)", width: 320, height: 568 },
+  { name: "360 (Galaxy S)", width: 360, height: 780 },
+  { name: "375 (iPhone SE)", width: 375, height: 667 },
+  { name: "390 (iPhone 14)", width: 390, height: 844 },
+];
 
-type Rect = {
-  top: number;
-  bottom: number;
-  width: number;
-  height: number;
-};
+const ROUTES = [
+  { name: "mushaf", path: "/p/1" },
+  { name: "verse-by-verse", path: "/v/s/2" },
+  { name: "scroll", path: "/s/p/1" },
+];
 
-test.describe("Reader bottom nav on small screens", () => {
-  test("puts center controls above action buttons without shrinking touch targets", async ({
-    page,
-  }) => {
-    await page.goto("/p/1", { waitUntil: "domcontentloaded" });
-    await page.waitForSelector(".reader-bottom-nav", { timeout: 20_000 });
-    await page.evaluate(() => {
-      (window as unknown as { __showChrome?: () => void }).__showChrome?.();
-    });
+for (const viewport of VIEWPORTS) {
+  for (const route of ROUTES) {
+    test(`bottom nav is a single slim row: ${route.name} @ ${viewport.name}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await page.goto(route.path, { waitUntil: "domcontentloaded" });
+      await page.waitForSelector(".reader-bottom-nav", { timeout: 30_000 });
+      await page.waitForSelector('button[aria-label="Reading mode: Page"]', { timeout: 30_000 });
+      await page.evaluate(() => {
+        (window as unknown as { __showChrome?: () => void }).__showChrome?.();
+      });
+      await page.waitForTimeout(400);
 
-    const layout = await page.evaluate(() => {
-      const nav = document.querySelector<HTMLElement>(".reader-bottom-nav");
-      const center = nav?.querySelector<HTMLElement>('[data-nav-row="center"]');
-      const actions = Array.from(
-        nav?.querySelectorAll<HTMLElement>('[data-nav-row="actions"]') ?? [],
-      );
-      if (!nav || !center || actions.length === 0) return null;
-
-      const toRect = (element: HTMLElement) => {
-        const rect = element.getBoundingClientRect();
+      const layout = await page.evaluate(() => {
+        const nav = document.querySelector<HTMLElement>(".reader-bottom-nav")!;
+        const inner = nav.querySelector<HTMLElement>(".reader-bottom-nav-inner")!;
+        const groups = Array.from(
+          nav.querySelectorAll<HTMLElement>("[data-nav-row]"),
+        ).map((el) => el.getBoundingClientRect());
+        const isVisible = (el: HTMLElement) => el.getClientRects().length > 0;
+        const controls = Array.from(
+          inner.querySelectorAll<HTMLElement>("a, button"),
+        ).filter(isVisible).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { label: el.getAttribute("aria-label"), left: r.left, right: r.right, height: r.height };
+        });
+        const segments = Array.from(
+          inner.querySelectorAll<HTMLElement>('button[aria-pressed]'),
+        ).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { label: el.getAttribute("aria-label"), width: r.width, height: r.height };
+        });
+        const actionButtons = Array.from(
+          inner.querySelectorAll<HTMLElement>('[data-nav-row="actions"] a, [data-nav-row="actions"] button'),
+        ).filter(isVisible).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { label: el.getAttribute("aria-label"), width: r.width, height: r.height };
+        });
+        const label = inner.querySelector<HTMLElement>('[aria-label="Open navigation"]');
+        const labelRect = label?.getBoundingClientRect();
         return {
-          top: rect.top,
-          bottom: rect.bottom,
-          width: rect.width,
-          height: rect.height,
+          labelWidth: labelRect?.width ?? 0,
+          segments,
+          actionButtons,
+          hasShare: !!inner.querySelector('[aria-label="Share"]'),
+          navHeight: nav.getBoundingClientRect().height,
+          innerOverflow: inner.scrollWidth - inner.clientWidth,
+          viewportWidth: window.innerWidth,
+          groupTops: groups.map((r) => r.top + r.height / 2),
+          controls,
         };
-      };
+      });
 
-      return {
-        nav: toRect(nav),
-        center: toRect(center),
-        actions: actions.map(toRect),
-      };
-    });
+      // Single row: every group shares (roughly) the same vertical center.
+      const centers = layout.groupTops;
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(2);
 
-    expect(layout).not.toBeNull();
-    expect(layout!.center.width).toBeGreaterThan(layout!.nav.width * 0.9);
+      // Nothing overflows horizontally or leaves the viewport.
+      expect(layout.innerOverflow).toBeLessThanOrEqual(0);
+      for (const control of layout.controls) {
+        expect(control.left, `${control.label} left`).toBeGreaterThanOrEqual(0);
+        expect(control.right, `${control.label} right`).toBeLessThanOrEqual(layout.viewportWidth);
+        expect(control.height, `${control.label} height`).toBeGreaterThan(0);
+      }
 
-    const actionTop = Math.min(...layout!.actions.map((rect) => rect.top));
-    expect(layout!.center.bottom).toBeLessThanOrEqual(actionTop + 1);
-    for (const action of layout!.actions) {
-      expect(action.height).toBeGreaterThanOrEqual(44);
-    }
+      // Slim bar on small devices.
+      expect(layout.navHeight).toBeLessThanOrEqual(56);
 
-    const targetRects = await page.evaluate(() => {
-      const selectors = [
-        'a[aria-label="Home"]',
-        'button[aria-label="Open navigation"]',
-        'button[aria-label="Share"]',
-        'button[aria-label="Settings"]',
-        'button[aria-label="Reading mode: Page"]',
-      ];
-      return selectors.map((selector) => {
-        const element = document.querySelector<HTMLElement>(selector);
-        if (!element) return null;
-        const rect = element.getBoundingClientRect();
-        return { width: rect.width, height: rect.height };
+      // Action buttons keep a 44px touch target.
+      for (const button of layout.actionButtons) {
+        expect(button.width, `${button.label} width`).toBeGreaterThanOrEqual(44);
+        expect(button.height, `${button.label} height`).toBeGreaterThanOrEqual(44);
+      }
+
+      // Switcher segments (and the sliding thumb) are circles.
+      expect(layout.segments.length).toBeGreaterThanOrEqual(3);
+      for (const segment of layout.segments) {
+        expect(Math.abs(segment.width - segment.height), `${segment.label} round`).toBeLessThanOrEqual(1);
+      }
+
+      // The navigation label never collapses away (at least its icon shows).
+      expect(layout.labelWidth).toBeGreaterThanOrEqual(28);
+
+      // Share lives in the verse tap menu now.
+      expect(layout.hasShare).toBe(false);
+
+      await page.screenshot({
+        path: `test-results/bottom-nav/${route.name}-${viewport.width}.png`,
+        clip: {
+          x: 0,
+          y: viewport.height - 70,
+          width: viewport.width,
+          height: 70,
+        },
       });
     });
-
-    for (const rect of targetRects) {
-      expect(rect).not.toBeNull();
-      expect((rect as Rect).height).toBeGreaterThanOrEqual(44);
-      expect((rect as Rect).width).toBeGreaterThan(0);
-    }
-  });
-});
+  }
+}

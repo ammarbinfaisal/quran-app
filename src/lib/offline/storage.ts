@@ -3,16 +3,18 @@
 // ---------------------------------------------------------------------------
 
 const DB_NAME = "quran-app";
-const DB_VERSION = 5;
+// Minimum schema version. The actual version may be higher (e.g. written by a
+// newer build on the same origin); we never request a lower version than the
+// one on disk, which would throw a VersionError.
+const MIN_DB_VERSION = 5;
 const STORE_NAMES = ["mushaf-pages", "translations", "mushaf-fonts", "morphology", "lemmas", "recitation-audio", "tafsir-surahs"] as const;
 
 let dbPromise: Promise<IDBDatabase> | null = null;
 
-export function openDB(): Promise<IDBDatabase> {
-  if (dbPromise) return dbPromise;
-
-  dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, DB_VERSION);
+function openAt(version?: number): Promise<IDBDatabase> {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const request =
+      version === undefined ? indexedDB.open(DB_NAME) : indexedDB.open(DB_NAME, version);
 
     request.onupgradeneeded = () => {
       const db = request.result;
@@ -23,12 +25,36 @@ export function openDB(): Promise<IDBDatabase> {
       }
     };
 
-    request.onsuccess = () => resolve(request.result);
-
-    request.onerror = () => {
-      dbPromise = null;
-      reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      // Another tab upgrading the schema must not be blocked by us.
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
     };
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function openLatest(): Promise<IDBDatabase> {
+  // Open at whatever version exists (creates v1 if the DB is new).
+  const db = await openAt();
+  const missingStore = STORE_NAMES.some((name) => !db.objectStoreNames.contains(name));
+  if (!missingStore && db.version >= MIN_DB_VERSION) return db;
+
+  const nextVersion = Math.max(db.version + 1, MIN_DB_VERSION);
+  db.close();
+  return openAt(nextVersion);
+}
+
+export function openDB(): Promise<IDBDatabase> {
+  if (dbPromise) return dbPromise;
+
+  dbPromise = openLatest().catch((error) => {
+    dbPromise = null;
+    throw error;
   });
 
   return dbPromise;
