@@ -1,4 +1,4 @@
-const CACHE_NAME = "quran-assets-r6";
+const CACHE_NAME = "quran-assets-r7";
 const ASSETS_TO_CACHE = [
   "/",
   "/manifest.webmanifest",
@@ -96,12 +96,16 @@ self.addEventListener("fetch", (event) => {
 
   if (!isSameOrigin && !isQuranCdnFont) return;
 
-  const isAbuIyaadData =
-    isSameOrigin && url.pathname.startsWith("/data/abu-iyaad");
+  // Data that changes between deploys (translations, notes, the tafsir
+  // availability manifest) must not be pinned by the cache-first fallback.
+  const isNetworkFirstData =
+    isSameOrigin &&
+    (url.pathname.startsWith("/data/abu-iyaad") ||
+      url.pathname === "/data/tafsir/availability.json");
 
   // Translation and notes can be refreshed independently of the app shell.
   // Prefer current data online, retaining the precached response for offline use.
-  if (isAbuIyaadData) {
+  if (isNetworkFirstData) {
     event.respondWith(
       (async () => {
         try {
